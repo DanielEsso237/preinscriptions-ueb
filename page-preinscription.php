@@ -28,10 +28,25 @@ if ( ! preinscriptions_ouverture_atteinte() && ! preinscriptions_acces_anticipe(
     exit;
 }
 
-/* Période de préinscription dépassée : on n'initialise même pas de
-   numéro de dossier (inutile de consommer la séquence), et on affiche
-   un message de clôture au lieu du formulaire. */
+/* Dépôt fermé (fin du calendrier, fermeture manuelle ou programmée depuis
+   l'Espace de gestion) : on n'initialise même pas de numéro de dossier
+   (inutile de consommer la séquence), et on affiche un message de
+   fermeture au lieu du formulaire. Le texte suit la cause. */
 if ( preinscriptions_cloture_atteinte() ) {
+    $ueb_fermeture = ueb_campagne_etat();
+    if ( 'manuelle' === $ueb_fermeture['cause'] ) {
+        $ueb_fermeture_statut = 'Dépôt des dossiers suspendu';
+        $ueb_fermeture_mot    = 'fermées';
+        $ueb_fermeture_texte  = "Aucune nouvelle demande n’est acceptée pour le moment. Suivez les communiqués de l’Université pour la suite.";
+    } elseif ( 'programmee' === $ueb_fermeture['cause'] ) {
+        $ueb_fermeture_statut = 'Session terminée';
+        $ueb_fermeture_mot    = 'closes';
+        $ueb_fermeture_texte  = 'Les préinscriptions ont pris fin le ' . ueb_campagne_date( $ueb_fermeture['depuis'] ) . ". Aucune nouvelle demande n’est acceptée au-delà de cette date.";
+    } else {
+        $ueb_fermeture_statut = 'Session terminée';
+        $ueb_fermeture_mot    = 'closes';
+        $ueb_fermeture_texte  = 'La période de préinscription (' . ueb_guide_dates()['periode'] . ") est terminée. Aucune nouvelle demande n’est acceptée au-delà de cette date.";
+    }
     get_header();
     ?>
     <div class="cd">
@@ -43,13 +58,10 @@ if ( preinscriptions_cloture_atteinte() ) {
             <header class="cd-hero">
                 <p class="cd-eyebrow">
                     <span class="cd-dot" aria-hidden="true"></span>
-                    Campagne 2026&#8202;–&#8202;2027 · Session terminée
+                    Campagne 2026&#8202;–&#8202;2027 · <?php echo esc_html( $ueb_fermeture_statut ); ?>
                 </p>
-                <h1 class="cd-title">Les préinscriptions sont <span class="cd-title-accent">closes</span>.</h1>
-                <p class="cd-lead">
-                    La période de préinscription (<?php echo esc_html( ueb_guide_dates()['periode'] ); ?>) est terminée.
-                    Aucune nouvelle demande n'est acceptée au-delà de cette date.
-                </p>
+                <h1 class="cd-title">Les préinscriptions sont <span class="cd-title-accent"><?php echo esc_html( $ueb_fermeture_mot ); ?></span>.</h1>
+                <p class="cd-lead"><?php echo esc_html( $ueb_fermeture_texte ); ?></p>
                 <div class="cd-actions">
                     <a class="cd-btn cd-btn-primary" href="<?php echo esc_url( get_template_directory_uri() . '/assets/pdf/communique-recteur.pdf' ); ?>" target="_blank" rel="noopener noreferrer">
                         <svg class="cd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">

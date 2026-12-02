@@ -50,6 +50,7 @@ $titres = array(
     'roles'          => 'Rôles et accès',
     'users'          => 'Comptes utilisateurs',
     'establishments' => 'Établissements',
+    'ouverture'      => 'Ouverture et fermeture',
     'empty'          => 'Mon espace',
 );
 $titre = $titres[ $view ] ?? 'Mon espace';
@@ -210,12 +211,15 @@ $contexte = 'overview' === $view
                 'roles'          => array( 'ueb_manage_roles',         'Rôles et accès',     'shield' ),
                 'users'          => array( 'ueb_manage_users',         'Comptes',            'users' ),
                 'establishments' => array( 'ueb_manage_establishments','Établissements',     'settings' ),
+                'ouverture'      => array( 'ueb_manage_campagne',      'Ouverture/fermeture', 'power' ),
             );
             foreach ( $nav as $route => $item ) :
                 if ( ! ueb_access_has( $item[0] ) && ! ( 'students' === $route && ueb_access_has( 'ueb_export_students' ) ) ) continue;
                 // Une portée globale entre par la vue d'ensemble : proposer
                 // « Mon établissement » en plus n'aurait pas de sens.
                 if ( 'establishment' === $route && ueb_access_has( 'ueb_view_overview' ) ) continue;
+                // Ouvrir ou fermer le site vaut pour toute l'université.
+                if ( 'ouverture' === $route && ! ueb_campagne_peut_gerer() ) continue;
                 $actif = ( $view === $route );
                 ?>
                 <a class="admin-tab-btn<?php echo $actif ? ' active' : ''; ?>"
@@ -978,6 +982,332 @@ $contexte = 'overview' === $view
             <script type="application/json" id="portal-establishment-data"><?php
                 echo wp_json_encode( $etabs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
             ?></script>
+        <?php endif; ?>
+
+        <?php if ( 'ouverture' === $view ) : /* --- OUVERTURE ET FERMETURE --- */
+            $camp       = ueb_campagne_etat();
+            $ouvert     = 'ouvert' === $camp['etat'];
+            $a_venir    = 'a_venir' === $camp['etat'];
+            $programme  = $camp['ouverture'] || $camp['fermeture'];
+            $journal    = array_slice( ueb_campagne_journal(), 0, 10 );
+            $url_form   = preinscriptions_inscription_url();
+            $fuseau     = wp_timezone();
+            $aujourdhui = current_datetime();
+            $calendrier = 'calendrier' === $camp['mode'];
+            $origine    = $calendrier ? 'prévue par le calendrier initial' : 'programmée';
+
+            /* Ce que voit le public, puis depuis quand et par qui. */
+            $titres_etat = array(
+                'ouvert'  => 'Les préinscriptions sont ouvertes',
+                'ferme'   => 'Les préinscriptions sont fermées',
+                'a_venir' => 'Les préinscriptions ne sont pas encore ouvertes',
+            );
+            $effets = array(
+                'ouvert'  => 'Les candidats peuvent remplir et envoyer leur dossier.',
+                'ferme'   => 'Le formulaire affiche un message de fermeture et n’accepte aucun dossier.',
+                'a_venir' => 'Le site affiche le compte à rebours jusqu’à l’ouverture.',
+            );
+            if ( $calendrier ) {
+                $meta = $ouvert
+                    ? 'Ouvertes le ' . ueb_campagne_date( $camp['depuis'] ) . ', selon le calendrier initial.'
+                    : ( 'ferme' === $camp['etat'] ? 'Fermées le ' . ueb_campagne_date( $camp['depuis'] ) . ', à la fin du calendrier initial.' : 'Dates du calendrier initial du thème.' );
+            } elseif ( 'programmee' === $camp['cause'] && ! $camp['par'] ) {
+                $meta = ( $ouvert ? 'Ouvertes automatiquement le ' : 'Fermées automatiquement le ' ) . ueb_campagne_date( $camp['depuis'] ) . ', à la date programmée.';
+            } else {
+                $meta = ( $ouvert ? 'Ouvertes' : 'Fermées' ) . ' depuis le ' . ueb_campagne_date( $camp['depuis'] ) . ' par ' . ueb_campagne_auteur( $camp['par'] ) . '.';
+            }
+
+            /* Valeurs proposées dans le formulaire : la programmation en cours
+               si elle existe, sinon des dates vides, 8 h 00 et 23 h 59. */
+            $valeur = function ( $horodatage, $format, $defaut ) use ( $fuseau ) {
+                return $horodatage ? ( new DateTimeImmutable( '@' . $horodatage ) )->setTimezone( $fuseau )->format( $format ) : $defaut;
+            };
+            $date_min = $aujourdhui->format( 'Y-m-d' );
+            $date_max = $aujourdhui->modify( '+1 year' )->format( 'Y-m-d' );
+            $libelle_programmer = $programme ? 'Modifier les dates' : ( $ouvert ? 'Programmer la fermeture' : 'Programmer l’ouverture' );
+            ?>
+            <div class="campagne" data-echeance="<?php echo (int) ueb_campagne_prochaine_echeance( $camp ); ?>">
+
+                <?php if ( preinscriptions_maintenance_active() ) : ?>
+                <div class="portal-notice" role="note">
+                    <?php echo ueb_icon( 'info', 'admin-icon--sm' ); ?>
+                    <span>Le mode maintenance est activé dans le code du thème : le public voit la page de maintenance, quel que soit l’état ci-dessous.</span>
+                </div>
+                <?php endif; ?>
+
+                <!-- La réponse d'abord : ouvert ou fermé, pour le public, et
+                     jusqu'à quand. Tout le reste de l'écran sert à la changer. -->
+                <section class="campagne-etat campagne-etat--<?php echo esc_attr( $camp['etat'] ); ?>" aria-labelledby="campagne-etat-titre">
+                    <div class="campagne-etat-tete">
+                        <div>
+                            <h2 id="campagne-etat-titre" class="campagne-etat-titre">
+                                <span class="campagne-pastille" aria-hidden="true"></span>
+                                <?php echo esc_html( $titres_etat[ $camp['etat'] ] ); ?>
+                            </h2>
+                            <p class="campagne-etat-effet"><?php echo esc_html( $effets[ $camp['etat'] ] ); ?></p>
+                            <p class="campagne-etat-meta"><?php echo esc_html( $meta ); ?></p>
+                        </div>
+                        <?php if ( '#' !== $url_form ) : ?>
+                        <a class="admin-tbtn" href="<?php echo esc_url( $url_form ); ?>" target="_blank" rel="noopener">
+                            <?php echo ueb_icon( 'external', 'admin-icon--sm' ); ?>Voir le formulaire public
+                            <span class="admin-sr-only">(nouvel onglet)</span>
+                        </a>
+                        <?php endif; ?>
+                    </div>
+
+                    <?php if ( $programme || $ouvert ) : ?>
+                    <ul class="campagne-etat-echeances">
+                        <?php if ( $camp['ouverture'] ) : ?>
+                        <li>
+                            <?php echo ueb_icon( 'clock', 'admin-icon--sm' ); ?>
+                            <span>Ouverture <?php echo esc_html( $origine ); ?></span>
+                            <strong><?php echo esc_html( ueb_campagne_date( $camp['ouverture'] ) ); ?></strong>
+                            <span class="campagne-etat-delai"><?php echo esc_html( ueb_campagne_delai( $camp['ouverture'] ) ); ?></span>
+                        </li>
+                        <?php endif; ?>
+                        <?php if ( $camp['fermeture'] ) : ?>
+                        <li>
+                            <?php echo ueb_icon( 'clock', 'admin-icon--sm' ); ?>
+                            <span>Fermeture <?php echo esc_html( $origine ); ?></span>
+                            <strong><?php echo esc_html( ueb_campagne_date( $camp['fermeture'] ) ); ?></strong>
+                            <span class="campagne-etat-delai"><?php echo esc_html( ueb_campagne_delai( $camp['fermeture'] ) ); ?></span>
+                        </li>
+                        <?php else : ?>
+                        <li>
+                            <?php echo ueb_icon( 'clock', 'admin-icon--sm' ); ?>
+                            <span><?php echo $ouvert ? 'Aucune date de fermeture : le dépôt reste ouvert jusqu’à une fermeture manuelle.' : 'Aucune date de fermeture : une fois ouvert, le dépôt le restera jusqu’à une fermeture manuelle.'; ?></span>
+                        </li>
+                        <?php endif; ?>
+                    </ul>
+                    <?php endif; ?>
+                </section>
+
+                <div class="campagne-reglages">
+
+                    <!-- Option 1 : l'interrupteur. Il ne va que dans un sens à
+                         la fois, la boîte de confirmation est donc écrite ici. -->
+                    <section class="campagne-ligne" aria-labelledby="campagne-manuel-titre">
+                        <div class="campagne-ligne-intro">
+                            <h2 id="campagne-manuel-titre">Ouverture manuelle</h2>
+                            <p>Ouvre ou ferme le dépôt des dossiers tout de suite, sans date.</p>
+                        </div>
+                        <div class="campagne-panneau">
+                            <div class="campagne-switch-ligne">
+                                <div class="campagne-switch-texte">
+                                    <p class="campagne-switch-titre">
+                                        <span id="campagne-switch-label">Dépôt des dossiers</span>
+                                        <span class="portal-status portal-status--<?php echo $ouvert ? 'soumis' : 'brouillon'; ?>"><?php echo $ouvert ? 'Ouvert' : 'Fermé'; ?></span>
+                                    </p>
+                                    <p class="campagne-aide" id="campagne-switch-aide"><?php
+                                        if ( $programme ) {
+                                            echo esc_html( ( $ouvert ? 'Fermer' : 'Ouvrir' ) . ' maintenant retire aussi la programmation en cours.' );
+                                        } elseif ( $ouvert ) {
+                                            echo 'Basculez pour fermer le dépôt immédiatement.';
+                                        } else {
+                                            echo 'Basculez pour ouvrir le dépôt immédiatement, sans date de fin.';
+                                        }
+                                    ?></p>
+                                </div>
+                                <button type="button" id="campagne-switch" class="campagne-switch" role="switch"
+                                        aria-checked="<?php echo $ouvert ? 'true' : 'false'; ?>"
+                                        aria-labelledby="campagne-switch-label" aria-describedby="campagne-switch-aide"
+                                        aria-haspopup="dialog" aria-controls="campagne-dialog-bascule">
+                                    <span class="campagne-switch-piste" aria-hidden="true"><span class="campagne-switch-bouton"></span></span>
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Option 2 : les dates. Le site les suit seul : compte à
+                         rebours avant l'ouverture, fermeture à la minute près. -->
+                    <section class="campagne-ligne" aria-labelledby="campagne-prog-titre">
+                        <div class="campagne-ligne-intro">
+                            <h2 id="campagne-prog-titre">Ouverture et fermeture programmées</h2>
+                            <p>Choisissez quand le dépôt s’ouvre et quand il se ferme. Le site suit ces dates seul, sans autre intervention.</p>
+                        </div>
+                        <div class="campagne-panneau">
+                            <?php if ( $programme ) : ?>
+                            <dl class="campagne-dates">
+                                <div>
+                                    <dt>Ouverture</dt>
+                                    <?php if ( $camp['ouverture'] ) : ?>
+                                    <dd><strong><?php echo esc_html( ueb_campagne_date( $camp['ouverture'] ) ); ?></strong><span><?php echo esc_html( ueb_campagne_delai( $camp['ouverture'] ) ); ?></span></dd>
+                                    <?php else : ?>
+                                    <dd class="campagne-dates-vide"><?php echo $ouvert ? 'Déjà ouvertes' : 'Non programmée'; ?></dd>
+                                    <?php endif; ?>
+                                </div>
+                                <div>
+                                    <dt>Fermeture</dt>
+                                    <?php if ( $camp['fermeture'] ) : ?>
+                                    <dd><strong><?php echo esc_html( ueb_campagne_date( $camp['fermeture'] ) ); ?></strong><span><?php echo esc_html( ueb_campagne_delai( $camp['fermeture'] ) ); ?></span></dd>
+                                    <?php else : ?>
+                                    <dd class="campagne-dates-vide">Non programmée, à faire à la main</dd>
+                                    <?php endif; ?>
+                                </div>
+                            </dl>
+                            <?php else : ?>
+                            <p class="campagne-vide"><?php echo $ouvert ? 'Aucune fermeture programmée.' : 'Aucune ouverture ni fermeture programmée.'; ?></p>
+                            <?php endif; ?>
+
+                            <div class="campagne-actions" data-campagne-actions>
+                                <button type="button" class="admin-tbtn<?php echo $programme ? '' : ' admin-tbtn--primary'; ?>" data-campagne-deplier aria-expanded="false" aria-controls="campagne-programmer">
+                                    <?php echo ueb_icon( $programme ? 'edit' : 'calendar', 'admin-icon--sm' ); ?><?php echo esc_html( $libelle_programmer ); ?>
+                                </button>
+                                <?php if ( $programme ) : ?>
+                                <button type="button" class="admin-tbtn" aria-haspopup="dialog" data-campagne-dialogue="campagne-dialog-annuler">
+                                    <?php echo ueb_icon( 'close', 'admin-icon--sm' ); ?>Retirer la programmation
+                                </button>
+                                <?php endif; ?>
+                            </div>
+
+                            <form id="campagne-programmer" class="portal-form campagne-form" data-campagne-form hidden>
+                                <input type="hidden" name="operation" value="programmer">
+                                <input type="hidden" name="revision" value="<?php echo (int) $camp['revision']; ?>">
+
+                                <?php if ( ! $ouvert ) : ?>
+                                <fieldset class="campagne-fieldset">
+                                    <legend>Ouverture</legend>
+                                    <div class="campagne-form-champs">
+                                        <label>
+                                            Date
+                                            <input type="date" name="ouverture_date" value="<?php echo esc_attr( $valeur( $camp['ouverture'], 'Y-m-d', '' ) ); ?>"
+                                                   min="<?php echo esc_attr( $date_min ); ?>" max="<?php echo esc_attr( $date_max ); ?>">
+                                        </label>
+                                        <label>
+                                            Heure
+                                            <input type="time" name="ouverture_heure" value="<?php echo esc_attr( $valeur( $camp['ouverture'], 'H:i', '08:00' ) ); ?>" step="60">
+                                        </label>
+                                    </div>
+                                    <p class="portal-hint">Sans date, les préinscriptions s’ouvrent dès l’enregistrement. Avec une date, le public voit le compte à rebours jusque-là.</p>
+                                </fieldset>
+                                <?php endif; ?>
+
+                                <fieldset class="campagne-fieldset">
+                                    <legend>Fermeture</legend>
+                                    <div class="campagne-form-champs">
+                                        <label>
+                                            Date
+                                            <input type="date" name="fermeture_date" value="<?php echo esc_attr( $valeur( $camp['fermeture'], 'Y-m-d', '' ) ); ?>"
+                                                   min="<?php echo esc_attr( $date_min ); ?>" max="<?php echo esc_attr( $date_max ); ?>"<?php echo $ouvert ? ' required' : ''; ?>>
+                                        </label>
+                                        <label>
+                                            Heure
+                                            <input type="time" name="fermeture_heure" value="<?php echo esc_attr( $valeur( $camp['fermeture'], 'H:i', '23:59' ) ); ?>" step="60">
+                                        </label>
+                                    </div>
+                                    <p class="portal-hint"><?php echo $ouvert ? 'À cette heure, le formulaire n’accepte plus aucun dossier.' : 'Sans date, le dépôt reste ouvert jusqu’à une fermeture manuelle.'; ?></p>
+                                </fieldset>
+
+                                <p class="portal-hint">Heures du site (<?php echo esc_html( ueb_campagne_fuseau() ); ?>).</p>
+                                <div class="portal-notice portal-notice--error" id="campagne-programmer-erreur" role="alert" hidden></div>
+                                <div class="campagne-actions">
+                                    <button type="submit" class="admin-tbtn admin-tbtn--primary">
+                                        <?php echo ueb_icon( 'check', 'admin-icon--sm' ); ?><?php echo $ouvert ? 'Enregistrer la fermeture' : 'Enregistrer les dates'; ?>
+                                    </button>
+                                    <button type="button" class="admin-tbtn" data-campagne-replier>Annuler</button>
+                                </div>
+                            </form>
+                        </div>
+                    </section>
+
+                    <!-- Qui a changé quoi, et quand : l'ouverture du site est une
+                         décision que plusieurs personnes peuvent prendre. -->
+                    <section class="campagne-ligne" aria-labelledby="campagne-journal-titre">
+                        <div class="campagne-ligne-intro">
+                            <h2 id="campagne-journal-titre">Historique</h2>
+                            <p>Les dix derniers changements, avec leur auteur.</p>
+                        </div>
+                        <div class="campagne-panneau campagne-panneau--table">
+                            <?php if ( $journal ) : ?>
+                            <div class="portal-table-scroll">
+                                <table class="portal-table campagne-journal">
+                                    <thead><tr><th scope="col">Date</th><th scope="col">Changement</th><th scope="col">Par</th></tr></thead>
+                                    <tbody>
+                                    <?php foreach ( $journal as $entree ) : ?>
+                                        <tr>
+                                            <td class="campagne-journal-date"><?php echo esc_html( ueb_campagne_date( (int) $entree['t'] ) ); ?></td>
+                                            <td><?php echo esc_html( ueb_campagne_libelle_action( $entree ) ); ?></td>
+                                            <td><?php echo esc_html( ueb_campagne_auteur( (int) ( $entree['par'] ?? 0 ) ) ); ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <?php else : ?>
+                            <p class="campagne-vide campagne-vide--table">
+                                Aucun changement pour l’instant. L’état actuel suit le calendrier initial du thème,
+                                du <?php echo esc_html( ueb_campagne_date( ( new DateTimeImmutable( PREINSCRIPTIONS_DATE_OUVERTURE, $fuseau ) )->getTimestamp(), false ) ); ?>
+                                au <?php echo esc_html( ueb_campagne_date( ( new DateTimeImmutable( PREINSCRIPTIONS_DATE_CLOTURE, $fuseau ) )->getTimestamp(), false ) ); ?>.
+                            </p>
+                            <?php endif; ?>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Confirmation de l'interrupteur : écrite pour le seul sens possible. -->
+            <dialog id="campagne-dialog-bascule" class="portal-dialog portal-dialog--small" aria-labelledby="campagne-bascule-titre">
+                <div class="portal-dialog-head">
+                    <h2 id="campagne-bascule-titre"><?php echo $ouvert ? 'Fermer les préinscriptions ?' : 'Ouvrir les préinscriptions ?'; ?></h2>
+                    <button type="button" class="admin-tbtn admin-tbtn--icon" data-close-dialog aria-label="Fermer">
+                        <?php echo ueb_icon( 'close', 'admin-icon--sm' ); ?>
+                    </button>
+                </div>
+                <form data-campagne-form>
+                    <input type="hidden" name="operation" value="basculer">
+                    <input type="hidden" name="etat" value="<?php echo $ouvert ? 'ferme' : 'ouvert'; ?>">
+                    <input type="hidden" name="revision" value="<?php echo (int) $camp['revision']; ?>">
+                    <div class="portal-dialog-body">
+                        <?php if ( $ouvert ) : ?>
+                        <p>Le formulaire affichera le message de fermeture et plus aucun dossier ne pourra être envoyé, y compris par les candidats en cours de saisie. Leurs informations restent enregistrées.</p>
+                        <?php else : ?>
+                        <p>Le formulaire sera accessible à tous dès maintenant, sans date de fin. Pour fixer des dates, utilisez plutôt l’ouverture et la fermeture programmées.</p>
+                        <?php endif; ?>
+                        <?php if ( $programme ) : ?>
+                        <p class="campagne-dialog-note">La programmation en cours sera retirée<?php
+                            $prevues = array();
+                            if ( $camp['ouverture'] ) $prevues[] = 'ouverture prévue le ' . ueb_campagne_date( $camp['ouverture'] );
+                            if ( $camp['fermeture'] ) $prevues[] = 'fermeture prévue le ' . ueb_campagne_date( $camp['fermeture'] );
+                            echo esc_html( ' : ' . implode( ', ', $prevues ) . '.' );
+                        ?></p>
+                        <?php endif; ?>
+                        <div class="portal-notice portal-notice--error" id="campagne-bascule-erreur" role="alert" hidden></div>
+                    </div>
+                    <div class="portal-dialog-actions">
+                        <button type="button" class="admin-tbtn" data-close-dialog autofocus>Annuler</button>
+                        <button type="submit" class="admin-tbtn <?php echo $ouvert ? 'admin-tbtn--danger' : 'admin-tbtn--primary'; ?>">
+                            <?php echo ueb_icon( 'power', 'admin-icon--sm' ); ?><?php echo $ouvert ? 'Fermer les préinscriptions' : 'Ouvrir les préinscriptions'; ?>
+                        </button>
+                    </div>
+                </form>
+            </dialog>
+
+            <?php if ( $programme ) : ?>
+            <dialog id="campagne-dialog-annuler" class="portal-dialog portal-dialog--small" aria-labelledby="campagne-annuler-titre">
+                <div class="portal-dialog-head">
+                    <h2 id="campagne-annuler-titre">Retirer la programmation ?</h2>
+                    <button type="button" class="admin-tbtn admin-tbtn--icon" data-close-dialog aria-label="Fermer">
+                        <?php echo ueb_icon( 'close', 'admin-icon--sm' ); ?>
+                    </button>
+                </div>
+                <form data-campagne-form>
+                    <input type="hidden" name="operation" value="annuler">
+                    <input type="hidden" name="revision" value="<?php echo (int) $camp['revision']; ?>">
+                    <div class="portal-dialog-body">
+                        <p><?php
+                            echo esc_html( $ouvert
+                                ? 'Le site ne se fermera pas le ' . ueb_campagne_date( $camp['fermeture'] ) . '. Les préinscriptions resteront ouvertes jusqu’à une fermeture manuelle.'
+                                : 'Le site ne s’ouvrira pas le ' . ueb_campagne_date( $camp['ouverture'] ) . '. Les préinscriptions resteront fermées jusqu’à une ouverture manuelle.' );
+                        ?></p>
+                        <div class="portal-notice portal-notice--error" id="campagne-annuler-erreur" role="alert" hidden></div>
+                    </div>
+                    <div class="portal-dialog-actions">
+                        <button type="button" class="admin-tbtn" data-close-dialog autofocus>Garder les dates</button>
+                        <button type="submit" class="admin-tbtn admin-tbtn--primary">Retirer la programmation</button>
+                    </div>
+                </form>
+            </dialog>
+            <?php endif; ?>
         <?php endif; ?>
 
         <?php if ( 'empty' === $view ) : ?>

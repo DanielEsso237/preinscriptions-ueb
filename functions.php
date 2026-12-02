@@ -90,6 +90,7 @@ add_action( 'init', 'ueb_start_session', 1 );
  * Chargement des fonctions specifiques a la landing page.
  */
 require get_template_directory() . '/inc/landing-page-functions.php';
+require_once get_template_directory() . '/inc/campagne-functions.php';
 
 /**
  * Enregistre et charge les feuilles de style et scripts du theme.

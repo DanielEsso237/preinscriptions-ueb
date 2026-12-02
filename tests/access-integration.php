@@ -62,7 +62,7 @@ $definitions = array(
     'all' => array( 'all', array(), array_merge( $data_caps, array( 'ueb_view_overview' ) ) ),
     'limited' => array( 'single', array( $a ), array( 'ueb_view_stats' ) ),
     'director' => array( 'all', array(), array_keys( ueb_access_catalogue() ) ),
-    'manager' => array( 'single', array( $a ), array_merge( $data_caps, array( 'ueb_manage_roles', 'ueb_manage_users', 'ueb_manage_establishments' ) ) ),
+    'manager' => array( 'single', array( $a ), array_merge( $data_caps, array( 'ueb_manage_roles', 'ueb_manage_users', 'ueb_manage_establishments', 'ueb_manage_campagne' ) ) ),
     'otherstats' => array( 'single', array( $b ), array( 'ueb_view_stats' ) ),
     'reader' => array( 'single', array( $a ), array( 'ueb_view_students' ) ),
     'filterer' => array( 'single', array( $a ), array( 'ueb_view_students', 'ueb_filter_students' ) ),
@@ -210,6 +210,28 @@ $ancien = ueb_reprendre_dossier( $autre, '05/06/2006' );
 ensure( ! is_wp_error( $ancien ) && $ancien['nouveau_code'], 'Ancien dossier : repris par date de naissance, avec un nouveau code' );
 ensure( is_wp_error( ueb_reprendre_dossier( $autre, '05/06/2006' ) ), 'Ancien dossier : la date ne suffit plus une fois le code donné' );
 foreach ( array( 'ip_' . hash( 'sha256', $_SERVER['REMOTE_ADDR'] ), 'dossier_' . hash( 'sha256', $draft ), 'dossier_' . hash( 'sha256', $autre ) ) as $cle ) delete_transient( 'ueb_reprise_' . $cle );
+// Ouverture/fermeture : fermer le site vaut pour toute l'université.
+as_user( 'manager' );
+ensure( ueb_access_has( 'ueb_manage_campagne' ) && ! ueb_campagne_peut_gerer(), 'Ouverture/fermeture refusée à une portée limitée' );
+as_user( 'director' );
+ensure( ueb_campagne_peut_gerer(), 'Ouverture/fermeture permise à la portée Tous' );
+$campagne = ueb_campagne_etat();
+$cible = 'ouvert' === $campagne['etat'] ? 'ferme' : 'ouvert';
+ensure( is_wp_error( ueb_campagne_appliquer( array( 'operation' => 'basculer', 'etat' => $cible, 'revision' => $campagne['revision'] + 1 ), get_current_user_id() ) ), 'Bascule refusée sur une révision périmée' );
+ensure( ! is_wp_error( ueb_campagne_appliquer( array( 'operation' => 'basculer', 'etat' => $cible, 'revision' => $campagne['revision'] ), get_current_user_id() ) ) && $cible === ueb_campagne_etat()['etat'], 'Bascule enregistrée' );
+ensure( ( 'ferme' === $cible ) === preinscriptions_cloture_atteinte(), 'Le formulaire suit la bascule' );
+// Ouverture et fermeture programmées : compte à rebours jusqu'à l'ouverture.
+$campagne = ueb_campagne_etat();
+if ( 'ouvert' === $campagne['etat'] ) {
+    ueb_campagne_appliquer( array( 'operation' => 'basculer', 'etat' => 'ferme', 'revision' => $campagne['revision'] ), get_current_user_id() );
+    $campagne = ueb_campagne_etat();
+}
+$dans = function ( $jours ) { return current_datetime()->modify( "+{$jours} days" )->format( 'Y-m-d' ); };
+$programmation = ueb_campagne_appliquer( array( 'operation' => 'programmer', 'ouverture_date' => $dans( 3 ), 'ouverture_heure' => '08:00', 'fermeture_date' => $dans( 10 ), 'fermeture_heure' => '23:59', 'revision' => $campagne['revision'] ), get_current_user_id() );
+$campagne = ueb_campagne_etat();
+ensure( ! is_wp_error( $programmation ) && 'a_venir' === $campagne['etat'] && $campagne['ouverture'] && $campagne['fermeture'] > $campagne['ouverture'], 'Ouverture et fermeture programmées' );
+ensure( ! preinscriptions_ouverture_atteinte() && ! preinscriptions_cloture_atteinte(), 'Avant l\'ouverture programmée : compte à rebours' );
+ensure( is_wp_error( ueb_campagne_appliquer( array( 'operation' => 'programmer', 'ouverture_date' => $dans( 10 ), 'ouverture_heure' => '08:00', 'fermeture_date' => $dans( 3 ), 'fermeture_heure' => '08:00', 'revision' => $campagne['revision'] ), get_current_user_id() ) ), 'Fermeture avant l\'ouverture refusée' );
 ensure( "'=1+1" === ueb_export_csv_cell( '=1+1' ), 'Formule CSV neutralisée' );
 ensure( ! $wpdb->last_error, 'Aucune erreur SQL' );
 echo "Tous les tests ont réussi. Transaction annulée à la sortie.\n";

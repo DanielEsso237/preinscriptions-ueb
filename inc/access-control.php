@@ -19,6 +19,9 @@ function ueb_access_catalogue() {
         'ueb_manage_establishments' => array( 'Administration', 'Gérer les établissements' ),
         'ueb_manage_roles' => array( 'Administration', 'Gérer les rôles' ),
         'ueb_manage_users' => array( 'Administration', 'Gérer les comptes utilisateurs' ),
+        // Vaut pour toute l'université : refusé à une portée limitée
+        // (voir ueb_campagne_peut_gerer()).
+        'ueb_manage_campagne' => array( 'Administration', 'Ouvrir et fermer les préinscriptions (portée tous requise)' ),
     );
     foreach ( ueb_admin_ref_registry() as $key => $cfg ) {
         if ( 'facultes' === $key ) continue;

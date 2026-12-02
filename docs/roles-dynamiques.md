@@ -67,6 +67,7 @@ Les modèles proposés dans l’assistant sont **Lecture seule**, **Chef d’ét
 | `ueb_manage_establishments` | Gestion des établissements de la portée |
 | `ueb_manage_roles` | Gestion des profils délégables |
 | `ueb_manage_users` | Création et affectation des comptes délégables |
+| `ueb_manage_campagne` | Onglet « Ouverture/fermeture » : ouvrir, fermer ou programmer la fermeture des préinscriptions. Exige la portée « Tous » |
 | `ueb_ref_<clé du registre>` | Une rubrique du référentiel existant |
 
 La portée `single` exige un établissement, `multiple` au moins deux, `all` inclut aussi les établissements créés ultérieurement. L’option `ueb_access_roles` contient le nom, la portée, les identifiants d’établissements, les permissions et une révision. Les capabilities sont aussi persistées dans les rôles WordPress par `add_role`.

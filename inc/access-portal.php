@@ -59,6 +59,7 @@ function ueb_portal_home() {
     if ( ueb_access_has( 'ueb_view_stats' ) ) return ueb_portal_url( 'establishment' );
     if ( ueb_access_has_admin() ) return ueb_access_template_url( 'page-administration.php' ) ?: ueb_portal_url( 'students' );
     foreach ( array( 'ueb_view_students' => 'students', 'ueb_export_students' => 'students', 'ueb_manage_roles' => 'roles', 'ueb_manage_users' => 'users', 'ueb_manage_establishments' => 'establishments' ) as $cap => $view ) if ( ueb_access_has( $cap ) ) return ueb_portal_url( $view );
+    if ( ueb_campagne_peut_gerer() ) return ueb_portal_url( 'ouverture' );
     if ( ueb_access_has_refs() ) return ueb_access_template_url( 'page-references.php' ) ?: ueb_portal_url( 'empty' );
     return ueb_portal_url( 'empty' );
 }
@@ -167,8 +168,10 @@ add_action( 'template_redirect', function() {
         }
         $GLOBALS['ueb_auth_message'] = $message;
     }
-    $map = array( 'overview' => 'ueb_view_overview', 'establishment' => 'ueb_view_stats', 'roles' => 'ueb_manage_roles', 'users' => 'ueb_manage_users', 'establishments' => 'ueb_manage_establishments' );
+    $map = array( 'overview' => 'ueb_view_overview', 'establishment' => 'ueb_view_stats', 'roles' => 'ueb_manage_roles', 'users' => 'ueb_manage_users', 'establishments' => 'ueb_manage_establishments', 'ouverture' => 'ueb_manage_campagne' );
     if ( isset( $map[ $route ] ) && ! ueb_access_has( $map[ $route ] ) ) wp_die( 'Accès refusé.', '', array( 'response' => 403 ) );
+    // Ouvrir ou fermer le site vaut pour toute l'université.
+    if ( 'ouverture' === $route && ! ueb_campagne_peut_gerer() ) wp_die( 'Accès refusé.', '', array( 'response' => 403 ) );
     if ( 'students' === $route && ! ueb_access_has( 'ueb_view_students' ) && ! ueb_access_has( 'ueb_export_students' ) ) wp_die( 'Accès refusé.', '', array( 'response' => 403 ) );
     if ( 'references' === $route && ! ueb_access_has_refs() ) wp_die( 'Accès refusé.', '', array( 'response' => 403 ) );
     if ( 'administration' === $route && ! ueb_access_has_admin() ) wp_die( 'Accès refusé.', '', array( 'response' => 403 ) );

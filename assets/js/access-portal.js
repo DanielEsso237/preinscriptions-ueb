@@ -771,7 +771,8 @@
             ['ueb_view_students', 'Dossiers', 'list'],
             ['ueb_manage_roles', 'Rôles et accès', 'shield'],
             ['ueb_manage_users', 'Comptes', 'users'],
-            ['ueb_manage_establishments', 'Établissements', 'settings']
+            ['ueb_manage_establishments', 'Établissements', 'settings'],
+            ['ueb_manage_campagne', 'Ouverture/fermeture', 'power']
         ];
 
         function apercu() {
@@ -785,6 +786,9 @@
             $('portal-preview-name').textContent = valeurs.get('name')?.trim() || 'Nouveau rôle';
 
             let entrees = menusPossibles.filter(m => caps.includes(m[0]));
+            // Ouvrir ou fermer le site vaut pour toute l'université : sans
+            // portée « Tous », l'onglet n'apparaît pas (ueb_campagne_peut_gerer()).
+            if (portee !== 'all') entrees = entrees.filter(m => m[0] !== 'ueb_manage_campagne');
             // Une portée globale entre par la vue d'ensemble, pas par « Mon établissement ».
             if (caps.includes('ueb_view_overview')) entrees = entrees.filter(m => m[0] !== 'ueb_view_stats');
 
@@ -976,6 +980,68 @@
                 occupe(formCompte, false);
             }
         });
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Ouverture et fermeture                                              */
+    /* ------------------------------------------------------------------ */
+    const campagne = document.querySelector('.campagne');
+    if (campagne) {
+        /* L'interrupteur ne change rien tout seul : il ouvre la
+           confirmation, et c'est elle qui enregistre. */
+        const interrupteur = $('campagne-switch');
+        if (interrupteur) {
+            interrupteur.addEventListener('click', () => $('campagne-dialog-bascule').showModal());
+        }
+        document.querySelectorAll('[data-campagne-dialogue]').forEach(bouton => {
+            bouton.addEventListener('click', () => $(bouton.dataset.campagneDialogue).showModal());
+        });
+
+        /* « Programmer l'ouverture » / « Modifier les dates » déplient le
+           formulaire à la place des boutons ; « Annuler » le replie. */
+        const formProg = $('campagne-programmer');
+        const actions = campagne.querySelector('[data-campagne-actions]');
+        const deplier = campagne.querySelector('[data-campagne-deplier]');
+        if (formProg && deplier) {
+            deplier.addEventListener('click', () => {
+                formProg.hidden = false;
+                actions.hidden = true;
+                deplier.setAttribute('aria-expanded', 'true');
+                formProg.querySelector('input[type="date"]').focus();
+            });
+            formProg.querySelector('[data-campagne-replier]').addEventListener('click', () => {
+                formProg.reset();
+                message('campagne-programmer-erreur', '');
+                formProg.hidden = true;
+                actions.hidden = false;
+                deplier.setAttribute('aria-expanded', 'false');
+                deplier.focus();
+            });
+        }
+
+        document.querySelectorAll('form[data-campagne-form]').forEach(form => {
+            form.addEventListener('submit', async e => {
+                e.preventDefault();
+                const erreur = form.querySelector('.portal-notice--error');
+                occupe(form, true);
+                try {
+                    const r = await api('ueb_campagne_save', champs(form));
+                    enregistre(r.message);
+                } catch (err) {
+                    if (erreur) message(erreur.id, err.message);
+                    occupe(form, false);
+                }
+            });
+        });
+
+        /* Page laissée ouverte jusqu'à la prochaine échéance (ouverture ou
+           fermeture) : on la recharge juste après, pour qu'elle montre l'état
+           que le public voit déjà. */
+        const echeance = Number(campagne.dataset.echeance || 0) * 1000;
+        const reste = echeance - Date.now();
+        if (echeance && reste > 0 && reste < 864e5) {
+            window.setTimeout(() => window.location.reload(), reste + 2000);
+        }
     }
 
     /* ------------------------------------------------------------------ */

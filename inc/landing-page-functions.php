@@ -299,23 +299,30 @@ function preinscriptions_maintenance_url() {
 
 
 /**
- * Est-ce que la date d'ouverture est déjà atteinte (heure du serveur) ?
+ * La campagne a-t-elle commencé ? Faux seulement quand une ouverture est à
+ * venir (programmée, ou prévue par le calendrier du thème) : c'est alors le
+ * compte à rebours qui s'affiche.
+ *
+ * L'état vient de ueb_campagne_etat() (inc/campagne-functions.php) : le
+ * calendrier tant que personne n'a agi depuis l'onglet « Ouverture/fermeture »
+ * de l'Espace de gestion, la décision du gestionnaire ensuite.
  *
  * @return bool
  */
 function preinscriptions_ouverture_atteinte() {
-    return new DateTimeImmutable( 'now' ) >= new DateTimeImmutable( PREINSCRIPTIONS_DATE_OUVERTURE );
+    return 'a_venir' !== ueb_campagne_etat()['etat'];
 }
 
 /**
- * Est-ce que la période de préinscription est terminée (heure du serveur) ?
- * Utilisée dans page-preinscription.php pour bloquer l'accès au formulaire
- * après la clôture et afficher un message d'information à la place.
+ * Le dépôt des dossiers est-il fermé ? Fin du calendrier, fermeture
+ * manuelle ou fermeture programmée atteinte. Utilisée dans
+ * page-preinscription.php pour afficher le message de fermeture à la place
+ * du formulaire, et à l'envoi final pour refuser le dossier.
  *
  * @return bool
  */
 function preinscriptions_cloture_atteinte() {
-    return new DateTimeImmutable( 'now' ) >= new DateTimeImmutable( PREINSCRIPTIONS_DATE_CLOTURE );
+    return 'ferme' === ueb_campagne_etat()['etat'];
 }
 
 /**
