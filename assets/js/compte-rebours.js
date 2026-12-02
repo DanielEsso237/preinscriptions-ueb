@@ -11,9 +11,9 @@
     var racine = document.getElementById('countdown');
     if (!racine) return;
 
-    // Le navigateur interprète cette chaîne dans son propre fuseau horaire.
-    // Cet affichage n'est donc qu'indicatif : c'est le PHP qui autorise ou non
-    // l'accès au formulaire.
+    // Date ISO 8601 avec son décalage (heure du site) : le décompte est juste
+    // quel que soit le fuseau du visiteur. Il reste indicatif : c'est le PHP
+    // qui autorise ou non l'accès au formulaire.
     var cible = new Date(racine.getAttribute('data-target').replace(' ', 'T')).getTime();
     if (isNaN(cible)) return;
 

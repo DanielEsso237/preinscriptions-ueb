@@ -23,6 +23,7 @@
      10. Mouvement
      11. Responsive
      12. Mouvement réduit et impression
+     13. Ouverture et fermeture des préinscriptions
    ========================================================================= */
 
 /* -------------------------------------------------------------------------
@@ -1585,4 +1586,273 @@ a.portal-est-card:hover .portal-est-go { color: var(--ueb-primary); transform: t
     .portal-panel,
     .portal-headline,
     .portal-est-card { box-shadow: none; break-inside: avoid; }
+}
+
+/* -------------------------------------------------------------------------
+   13. OUVERTURE ET FERMETURE DES PRÉINSCRIPTIONS
+   L'écran répond d'abord à « le public peut-il déposer un dossier, et
+   jusqu'à quand ? » : c'est le bloc d'état, le plus grand. Les deux façons
+   d'agir viennent ensuite en lignes de réglage (intitulé à gauche, panneau à
+   droite), puis l'historique. La couleur ne va qu'à l'état : vert si ouvert,
+   gris si fermé.
+   ------------------------------------------------------------------------- */
+.campagne {
+    display: grid;
+    gap: 1.25rem;
+}
+
+/* --- État courant --- */
+.campagne-etat {
+    border: 1px solid var(--ueb-border);
+    border-radius: var(--ueb-radius-lg);
+    background: var(--ueb-surface);
+    box-shadow: var(--ueb-shadow-sm);
+}
+.campagne-etat-tete {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    padding: 1.5rem 1.6rem 1.35rem;
+}
+.campagne-etat-titre {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    font-size: 1.5rem;
+}
+.campagne-pastille {
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ueb-text-muted);
+}
+.campagne-etat--ouvert .campagne-pastille { background: var(--ueb-success); }
+.campagne-etat-effet {
+    margin-top: .45rem;
+    color: var(--ueb-text);
+}
+.campagne-etat-meta {
+    margin-top: .15rem;
+    font-size: .84rem;
+    color: var(--ueb-text-muted);
+}
+.campagne-etat-tete .admin-tbtn { flex-shrink: 0; }
+.campagne-etat-echeances {
+    display: grid;
+    gap: .45rem;
+    margin: 0;
+    padding: .9rem 1.6rem;
+    border-top: 1px solid var(--ueb-border);
+    list-style: none;
+    font-size: .88rem;
+    color: var(--ueb-text-soft);
+}
+.campagne-etat-echeances li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .6rem;
+}
+.campagne-etat-echeances .admin-icon { color: var(--ueb-text-muted); }
+.campagne-etat-echeances strong {
+    color: var(--ueb-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.campagne-etat-delai { color: var(--ueb-text-muted); }
+
+/* --- Lignes de réglage --- */
+.campagne-reglages { display: grid; }
+.campagne-ligne {
+    display: grid;
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+    gap: .75rem 2.5rem;
+    padding: 1.75rem 0;
+    border-top: 1px solid var(--ueb-border);
+}
+.campagne-ligne:first-child { border-top: 0; }
+.campagne-ligne:last-child { padding-bottom: 0; }
+.campagne-ligne-intro { padding-top: .2rem; }
+.campagne-ligne-intro h2 { font-size: 1rem; }
+.campagne-ligne-intro p { margin-top: .3rem; font-size: .84rem; }
+
+.campagne-panneau {
+    min-width: 0;
+    padding: 1.15rem 1.25rem;
+    border: 1px solid var(--ueb-border);
+    border-radius: var(--ueb-radius);
+    background: var(--ueb-surface);
+}
+.campagne-panneau--table { padding: 0; overflow: hidden; }
+
+.campagne-aide {
+    display: block;
+    margin-top: .25rem;
+    font-size: .82rem;
+    color: var(--ueb-text-muted);
+}
+.campagne-vide { font-size: .88rem; color: var(--ueb-text-soft); }
+.campagne-vide--table { padding: 1.1rem 1.25rem; }
+
+/* --- Interrupteur ---
+   Piste 44 × 24, zone de clic 44 × 44. Éteint : gris foncé (4,6:1 sur
+   blanc, au-dessus des 3:1 d'un composant d'interface) ; allumé : le vert
+   « succès », pas le vert de marque des boutons. */
+.campagne-switch-ligne {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+}
+.campagne-switch-titre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    font-size: .92rem;
+    font-weight: 600;
+    color: var(--ueb-text);
+}
+.ueb-portal .campagne-switch {
+    flex-shrink: 0;
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+}
+.campagne-switch-piste {
+    position: relative;
+    display: block;
+    width: 44px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--ueb-text-muted);
+    transition: background var(--ueb-normal) var(--ueb-ease);
+}
+.campagne-switch-bouton {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(16, 32, 24, .3);
+    transition: transform var(--ueb-normal) var(--ueb-ease);
+}
+.campagne-switch[aria-checked="true"] .campagne-switch-piste { background: var(--ueb-success); }
+.campagne-switch[aria-checked="true"] .campagne-switch-bouton { transform: translateX(20px); }
+.campagne-switch:hover .campagne-switch-piste { filter: brightness(1.08); }
+
+/* --- Dates programmées : deux lignes alignées, libellé puis valeur --- */
+.campagne-dates { display: grid; gap: .55rem; margin: 0; }
+.campagne-dates > div {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: .75rem;
+}
+.campagne-dates dt { font-size: .82rem; color: var(--ueb-text-muted); }
+.campagne-dates dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .2rem .6rem;
+    margin: 0;
+}
+.campagne-dates strong {
+    font-family: 'Sora', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--ueb-text);
+    font-variant-numeric: tabular-nums;
+}
+.campagne-dates dd span { font-size: .82rem; color: var(--ueb-text-muted); }
+.campagne-dates-vide { font-size: .88rem; color: var(--ueb-text-muted); }
+.campagne-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: 1rem;
+}
+.campagne-vide + .campagne-actions { margin-top: .85rem; }
+/* Déplié sous « Aucune fermeture programmée » ou sous la date en place. */
+.campagne-form { margin-top: 1rem; }
+/* Le bandeau global garde sa marge basse hors de l'onglet ; ici, la grille
+   et le formulaire donnent déjà l'espacement. */
+.campagne .portal-notice { margin: 0; }
+.campagne-form-champs {
+    display: grid;
+    grid-template-columns: minmax(0, 220px) minmax(0, 140px);
+    gap: 1rem;
+}
+.campagne-form .campagne-actions { margin-top: 0; }
+.ueb-portal .campagne-fieldset {
+    display: grid;
+    gap: .6rem;
+    padding: 0 0 1rem;
+    border-bottom: 1px solid var(--ueb-border);
+}
+.campagne-fieldset legend {
+    margin-bottom: .6rem;
+    padding: 0;
+    font-size: .9rem;
+    font-weight: 600;
+    color: var(--ueb-text);
+}
+
+/* --- Historique --- */
+.campagne-journal th { background: none; }
+.campagne-journal td:last-child { white-space: nowrap; }
+.campagne-journal-date {
+    white-space: nowrap;
+    color: var(--ueb-text-soft);
+    font-variant-numeric: tabular-nums;
+}
+
+.campagne-dialog-note {
+    margin-top: .75rem;
+    font-size: .86rem;
+    color: var(--ueb-text);
+}
+
+@media (max-width: 900px) {
+    .campagne-ligne { grid-template-columns: minmax(0, 1fr); padding: 1.35rem 0; }
+}
+@media (max-width: 620px) {
+    .campagne-etat-tete { flex-direction: column; padding: 1.2rem 1.1rem 1.1rem; }
+    .campagne-etat-titre { font-size: 1.25rem; align-items: baseline; }
+    .campagne-pastille { transform: translateY(-.1rem); }
+    .campagne-etat-echeances { padding: .85rem 1.1rem; }
+    .campagne-dates > div { grid-template-columns: minmax(0, 1fr); gap: .1rem; }
+    .campagne-panneau { padding: 1rem; }
+    .campagne-panneau--table { padding: 0; }
+    .campagne-form-champs { grid-template-columns: minmax(0, 1fr) minmax(0, 120px); }
+
+    /* Historique en fiches : la date au-dessus, le changement et son
+       auteur côte à côte. Trois colonnes à 390 px cassaient chaque mot. */
+    .campagne-journal thead {
+        position: absolute;
+        width: 1px; height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+    .campagne-journal tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: .15rem 1rem;
+        padding: .8rem 1rem;
+        border-bottom: 1px solid var(--ueb-border);
+    }
+    .campagne-journal tbody tr:last-child { border-bottom: 0; }
+    .campagne-journal td { display: block; padding: 0; border: 0; }
+    .campagne-journal-date { grid-column: 1 / -1; font-size: .78rem; color: var(--ueb-text-muted); }
+    .campagne-journal td:last-child { color: var(--ueb-text-soft); text-align: right; white-space: normal; }
 }

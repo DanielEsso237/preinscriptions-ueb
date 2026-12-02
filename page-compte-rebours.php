@@ -4,7 +4,8 @@
  *
  * Page affichée tant que les préinscriptions ne sont pas encore ouvertes.
  * Redirige automatiquement vers le vrai formulaire (page-preinscription.php)
- * dès que la date d'ouverture (PREINSCRIPTIONS_DATE_OUVERTURE) est atteinte,
+ * dès que la date d'ouverture (programmée dans l'Espace de gestion, ou
+ * PREINSCRIPTIONS_DATE_OUVERTURE par défaut) est atteinte,
  * pour qu'il n'y ait rien à changer manuellement le jour J.
  *
  * @package Preinscriptions_UEB
@@ -22,24 +23,16 @@ if ( preinscriptions_ouverture_atteinte() ) {
     exit;
 }
 
-/* Dates de la campagne, formatées en français sans dépendre de la locale
-   installée sur WordPress : tout le thème est rédigé en français en dur, et
-   un « 1 September 2026 » sur cette page serait un accident visible. */
-$ueb_ouverture = new DateTimeImmutable( PREINSCRIPTIONS_DATE_OUVERTURE );
-$ueb_cloture   = new DateTimeImmutable( PREINSCRIPTIONS_DATE_CLOTURE );
+/* Dates de la campagne : celles programmées dans l'Espace de gestion
+   (onglet « Ouverture/fermeture »), ou à défaut le calendrier du thème. On
+   n'arrive ici qu'avec une ouverture à venir (redirection plus haut).
+   Formatées en français sans dépendre de la locale installée sur WordPress ;
+   l'heure n'est donnée que si l'ouverture n'est pas à minuit. */
+$ueb_campagne  = ueb_campagne_etat();
+$ueb_ouverture = ( new DateTimeImmutable( '@' . $ueb_campagne['ouverture'] ) )->setTimezone( wp_timezone() );
 
-$ueb_format_date_fr = static function ( DateTimeImmutable $date ) {
-    $mois = array(
-        1 => 'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-        'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
-    );
-    $jour = (int) $date->format( 'j' );
-
-    return ( 1 === $jour ? '1er' : $jour ) . ' ' . $mois[ (int) $date->format( 'n' ) ] . ' ' . $date->format( 'Y' );
-};
-
-$ueb_ouverture_libelle = $ueb_format_date_fr( $ueb_ouverture );
-$ueb_cloture_libelle   = $ueb_format_date_fr( $ueb_cloture );
+$ueb_ouverture_libelle = ueb_campagne_date( $ueb_campagne['ouverture'], '00:00' !== $ueb_ouverture->format( 'H:i' ) );
+$ueb_cloture_libelle   = $ueb_campagne['fermeture'] ? ueb_campagne_date( $ueb_campagne['fermeture'], false ) : '';
 
 /* Progression de l'attente : la barre se remplit sur les 60 derniers jours
    avant l'ouverture. Purement indicatif, mais cela donne au visiteur un
@@ -90,7 +83,7 @@ get_header();
                  phrase lisible mise à jour à la minute, pas quatre nombres
                  qui changent chaque seconde. -->
             <section class="cd-timer" id="countdown" role="timer"
-                     data-target="<?php echo esc_attr( PREINSCRIPTIONS_DATE_OUVERTURE ); ?>"
+                     data-target="<?php echo esc_attr( $ueb_ouverture->format( 'c' ) ); ?>"
                      aria-labelledby="cd-timer-title">
                 <h2 class="cd-sr-only" id="cd-timer-title">Temps restant avant l'ouverture</h2>
                 <p class="cd-sr-only" id="cd-announce" aria-live="polite"></p>
@@ -139,8 +132,10 @@ get_header();
                                     )
                             );
                         ?></span>
+                        <?php if ( $ueb_cloture_libelle ) : ?>
                         <span class="cd-progress-sep" aria-hidden="true">·</span>
                         <span>Dépôt des dossiers jusqu'au <?php echo esc_html( $ueb_cloture_libelle ); ?></span>
+                        <?php endif; ?>
                     </p>
                 </div>
             </section>
