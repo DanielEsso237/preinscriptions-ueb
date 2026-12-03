@@ -212,9 +212,57 @@ function ueb_admin_ajax_get_dossier_detail() {
         'email'          => $d->email,
         'origine'        => trim( $d->region_nom . ' / ' . $d->departement_nom . ' / ' . $d->commune_nom, ' /' ),
         'telephones'     => $telephones,
+        'nouveau_code'   => ueb_admin_peut_remplacer_code( $d ),
+        'dernier_code'   => ueb_admin_dernier_code_texte( $d->numero_dossier ),
     ) );
 }
 add_action( 'wp_ajax_ueb_admin_get_dossier_detail', 'ueb_admin_ajax_get_dossier_detail' );
+
+/**
+ * Le compte peut-il donner un nouveau code de reprise pour ce dossier ?
+ * Droit dédié, portée de l'établissement du dossier, dossier envoyé (les
+ * brouillons jamais envoyés n'apparaissent pas dans la liste).
+ */
+function ueb_admin_peut_remplacer_code( $dossier ) {
+    $caps = array( 'ueb_view_students', 'ueb_reset_code_reprise' );
+    return 'soumis' === $dossier->statut && ueb_access_has( $caps ) && ueb_access_contains( $caps, $dossier->faculte_id );
+}
+
+/** « Dernier code généré le 3 décembre 2026 à 14 h 05 par Daniel », ou ''. */
+function ueb_admin_dernier_code_texte( $numero_dossier ) {
+    $entree = ueb_dernier_code_reprise_genere( $numero_dossier );
+    return $entree ? 'Dernier code généré le ' . ueb_campagne_date( $entree['t'] ) . ' par ' . ueb_campagne_auteur( $entree['par'] ) . '.' : '';
+}
+
+/**
+ * Nouveau code de reprise pour un candidat qui a perdu le sien. Le code est
+ * renvoyé une seule fois, pour que le gestionnaire le lui transmette ;
+ * l'ancien cesse de fonctionner.
+ */
+function ueb_admin_ajax_nouveau_code_reprise() {
+    ueb_admin_ajax_check_access();
+
+    $numero = isset( $_POST['numero_dossier'] ) ? sanitize_text_field( wp_unslash( $_POST['numero_dossier'] ) ) : '';
+    $detail = $numero ? ueb_admin_get_dossier_detail( $numero ) : null;
+    if ( ! $detail ) {
+        wp_send_json_error( array( 'message' => 'Dossier introuvable.' ), 404 );
+    }
+    if ( ! ueb_admin_peut_remplacer_code( $detail['dossier'] ) ) {
+        wp_send_json_error( array( 'message' => 'Accès refusé.' ), 403 );
+    }
+
+    $code = ueb_remplacer_code_reprise( $detail['dossier']->numero_dossier );
+    if ( is_wp_error( $code ) ) {
+        wp_send_json_error( array( 'message' => $code->get_error_message() ), 409 );
+    }
+
+    wp_send_json_success( array(
+        'numero_dossier' => $detail['dossier']->numero_dossier,
+        'code'           => $code,
+        'dernier_code'   => ueb_admin_dernier_code_texte( $detail['dossier']->numero_dossier ),
+    ) );
+}
+add_action( 'wp_ajax_ueb_admin_nouveau_code_reprise', 'ueb_admin_ajax_nouveau_code_reprise' );
 
 /**
  * Fiche de préinscription d'un dossier envoyé (le PDF que le candidat a

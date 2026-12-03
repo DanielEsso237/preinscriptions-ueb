@@ -683,6 +683,16 @@
                         <div class="portal-detail-actions">
                             <button type="button" class="admin-tbtn" data-fiche="${esc(d.numero_dossier)}">${icone('file-pdf', 'admin-icon--sm')}Télécharger la fiche</button>
                             <span>Fiche de préinscription, fiche médicale et quitus, en PDF.</span>
+                        </div>` : '') + (d.nouveau_code ? `
+                        <div class="portal-reprise" data-reprise="${esc(d.numero_dossier)}">
+                            <div class="portal-reprise-texte">
+                                <h3>${icone('key', 'admin-icon--sm')}Code de reprise</h3>
+                                <p>Le candidat a perdu son code ? Générez-en un nouveau et transmettez-le-lui : l’ancien cessera de fonctionner.</p>
+                                <p class="portal-reprise-trace" data-reprise-trace ${d.dernier_code ? '' : 'hidden'}>${esc(d.dernier_code || '')}</p>
+                            </div>
+                            <div class="portal-reprise-zone" data-reprise-zone>
+                                <button type="button" class="admin-tbtn" data-reprise-demander>${icone('refresh', 'admin-icon--sm')}Générer un nouveau code</button>
+                            </div>
                         </div>` : '') + `
                         <div class="portal-detail-grid">${blocs.map(([titre, lignes]) => `
                             <div class="portal-detail-block">
@@ -696,6 +706,58 @@
                 }
             });
         }
+
+        /* Nouveau code de reprise : confirmation sur place, puis le code
+           affiché une seule fois (la base n'en garde que l'empreinte). */
+        $('portal-detail-dialog')?.addEventListener('click', async e => {
+            const bloc = e.target.closest('[data-reprise]');
+            if (!bloc) return;
+            const zone = bloc.querySelector('[data-reprise-zone]');
+            const numero = bloc.dataset.reprise;
+
+            if (e.target.closest('[data-reprise-demander]')) {
+                zone.innerHTML = `
+                    <p class="portal-reprise-alerte" role="alert">L’ancien code du dossier ${esc(numero)} ne marchera plus, y compris sur un appareil où il est ouvert.</p>
+                    <div class="portal-reprise-boutons">
+                        <button type="button" class="admin-tbtn" data-reprise-annuler>Annuler</button>
+                        <button type="button" class="admin-tbtn admin-tbtn--primary" data-reprise-confirmer>Générer le code</button>
+                    </div>`;
+                zone.querySelector('[data-reprise-confirmer]').focus();
+            } else if (e.target.closest('[data-reprise-annuler]')) {
+                zone.innerHTML = `<button type="button" class="admin-tbtn" data-reprise-demander>${icone('refresh', 'admin-icon--sm')}Générer un nouveau code</button>`;
+                zone.querySelector('button').focus();
+            } else if (e.target.closest('[data-reprise-confirmer]')) {
+                const bouton = e.target.closest('[data-reprise-confirmer]');
+                bouton.disabled = true;
+                bouton.setAttribute('aria-busy', 'true');
+                try {
+                    const r = await api('ueb_admin_nouveau_code_reprise', { numero_dossier: numero }, cfg.dataNonce);
+                    zone.innerHTML = `
+                        <div class="portal-reprise-code">
+                            <code data-reprise-code>${esc(r.code)}</code>
+                            <button type="button" class="admin-tbtn admin-tbtn--icon" data-reprise-copier aria-label="Copier le code">${icone('copy', 'admin-icon--sm')}</button>
+                        </div>
+                        <p class="portal-reprise-note" role="status">Notez-le maintenant : il ne sera plus affiché. Le candidat le saisit avec son numéro de dossier pour reprendre.</p>`;
+                    const trace = bloc.querySelector('[data-reprise-trace]');
+                    trace.textContent = r.dernier_code;
+                    trace.hidden = !r.dernier_code;
+                } catch (err) {
+                    zone.innerHTML = `<div class="portal-notice portal-notice--error" role="alert">${icone('alert', 'admin-icon--sm')}<span>${esc(err.message)}</span></div>
+                        <button type="button" class="admin-tbtn" data-reprise-demander>${icone('refresh', 'admin-icon--sm')}Réessayer</button>`;
+                }
+            } else if (e.target.closest('[data-reprise-copier]')) {
+                const bouton = e.target.closest('[data-reprise-copier]');
+                try {
+                    await navigator.clipboard.writeText(bloc.querySelector('[data-reprise-code]').textContent);
+                    bouton.innerHTML = icone('check', 'admin-icon--sm');
+                    bouton.setAttribute('aria-label', 'Code copié');
+                } catch (_) {
+                    // Presse-papiers refusé (HTTP, permissions) : on sélectionne
+                    // le code pour une copie manuelle.
+                    getSelection().selectAllChildren(bloc.querySelector('[data-reprise-code]'));
+                }
+            }
+        });
 
         /* Export : même menu à formats que le tableau de bord. */
         const boutonExport = $('portal-export');

@@ -1098,6 +1098,49 @@ a.portal-est-card:hover .portal-est-go { color: var(--ueb-primary); transform: t
 .portal-detail-actions span { font-size: .78rem; color: var(--ueb-text-muted); }
 #portal-detail-body > .portal-notice { margin-bottom: 1rem; }
 
+/* Nouveau code de reprise : texte à gauche, action ou code à droite. */
+.portal-reprise {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem 1.25rem;
+    margin-bottom: 1.25rem;
+    padding: .9rem 1rem;
+    border: 1px solid var(--ueb-border);
+    border-radius: var(--ueb-radius-sm);
+    background: var(--ueb-surface-2);
+}
+.portal-reprise-texte { flex: 1 1 16rem; }
+.portal-reprise-texte h3 {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    font-size: .85rem;
+    font-weight: 700;
+    margin-bottom: .3rem;
+}
+.portal-reprise-texte p { font-size: .8rem; color: var(--ueb-text-muted); margin: 0; }
+.portal-reprise-texte .portal-reprise-trace { margin-top: .35rem; font-style: italic; }
+.portal-reprise-zone { flex: 0 1 auto; display: grid; gap: .5rem; justify-items: end; max-width: 22rem; }
+.portal-reprise-alerte { font-size: .8rem; color: var(--ueb-text-soft); margin: 0; text-align: right; }
+.portal-reprise-boutons { display: flex; gap: .5rem; }
+.portal-reprise-code { display: flex; align-items: center; gap: .4rem; }
+.portal-reprise-code code {
+    font: 700 1.35rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: .12em;
+    padding: .45rem .7rem;
+    border: 1px dashed var(--ueb-primary);
+    border-radius: var(--ueb-radius-sm);
+    color: var(--ueb-primary);
+    background: var(--ueb-surface);
+    user-select: all;
+}
+.portal-reprise-note { font-size: .75rem; color: var(--ueb-text-muted); margin: 0; text-align: right; }
+@media (max-width: 560px) {
+    .portal-reprise-zone, .portal-reprise-alerte, .portal-reprise-note { justify-items: start; text-align: left; }
+}
+
 /* -------------------------------------------------------------------------
    9. ÉCRAN DE CONNEXION
    Cadre flottant et verre dépoli, adaptés à la palette institutionnelle.
