@@ -10,6 +10,7 @@ function ueb_access_catalogue() {
         'ueb_view_students' => array( 'Données', 'Consulter les dossiers' ),
         'ueb_export_students' => array( 'Données', 'Exporter les dossiers' ),
         'ueb_filter_students' => array( 'Données', 'Filtrer les dossiers (filière, niveau…)' ),
+        'ueb_reset_code_reprise' => array( 'Données', 'Générer un nouveau code de reprise pour un candidat' ),
         'ueb_view_duplicates' => array( 'Doublons', 'Voir les doublons' ),
         'ueb_manage_duplicates' => array( 'Doublons', 'Désactiver / réactiver les doublons' ),
         'ueb_configure_duplicates' => array( 'Doublons', 'Configurer la détection' ),
@@ -109,6 +110,7 @@ function ueb_access_endpoint_caps( $action = null ) {
         'ueb_admin_get_dossiers' => array( 'ueb_view_students' ),
         'ueb_admin_get_dossier_detail' => array( 'ueb_view_students' ),
         'ueb_admin_fiche_pdf' => array( 'ueb_view_students' ),
+        'ueb_admin_nouveau_code_reprise' => array( 'ueb_view_students', 'ueb_reset_code_reprise' ),
         'ueb_admin_export' => array( 'ueb_export_students' ),
         'ueb_admin_export_csv' => array( 'ueb_export_students' ),
     );
