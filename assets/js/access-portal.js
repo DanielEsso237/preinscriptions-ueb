@@ -482,7 +482,7 @@
                         ${esc(libelle)}${icone(actif ? (sens === 'asc' ? 'up' : 'down') : 'sort', 'admin-icon--sm')}
                     </button>
                 </th>`;
-            }).join('') + '<th><span class="admin-sr-only">Détail</span></th>';
+            }).join('') + '<th>Actions</th>';
         }
 
         rechargerDossiers = async function (reinitialiser) {
@@ -516,8 +516,9 @@
                                     <td>${esc(r.filiere || 'Non renseignée')}</td>
                                     <td><span class="portal-status portal-status--${r.statut === 'soumis' ? 'soumis' : 'brouillon'}">${r.statut === 'soumis' ? 'Soumis' : 'Brouillon'}</span></td>
                                     <td class="portal-num">${esc(dateCourte(r.date_creation))}</td>
-                                    <td><button type="button" class="portal-row-open" data-dossier="${esc(r.numero_dossier)}"
-                                            aria-label="Ouvrir le dossier ${esc(r.numero_dossier)}">${icone('eye', 'admin-icon--sm')}</button></td>
+                                    <td class="portal-row-actions"><button type="button" class="portal-row-open" data-dossier="${esc(r.numero_dossier)}"
+                                            aria-label="Ouvrir le dossier ${esc(r.numero_dossier)}">${icone('eye', 'admin-icon--sm')}</button>${r.statut === 'soumis' ? `<button type="button" class="portal-row-open" data-fiche="${esc(r.numero_dossier)}"
+                                            aria-label="Télécharger la fiche du dossier ${esc(r.numero_dossier)}" title="Télécharger la fiche (PDF)">${icone('download', 'admin-icon--sm')}</button>` : ''}</td>
                                 </tr>`).join('')}
                             </tbody>
                         </table>
@@ -604,10 +605,52 @@
             if (e.key === 'ueb-statistics-change') rechargerDossiers(false);
         });
 
+        /* Fiche PDF d'un dossier envoyé : celle que le candidat a reçue,
+           régénérée depuis la base. Bouton sur la ligne et dans le détail. */
+        async function telechargerFiche(numero, bouton) {
+            if (bouton.disabled) return;
+            bouton.disabled = true;
+            bouton.setAttribute('aria-busy', 'true');
+            try {
+                const corps = new URLSearchParams({ action: 'ueb_admin_fiche_pdf', nonce: cfg.dataNonce, numero_dossier: numero });
+                const reponse = await fetch(cfg.ajax, { method: 'POST', body: corps, credentials: 'same-origin' });
+                if (!reponse.ok || (reponse.headers.get('content-type') || '').includes('json')) {
+                    let texte = 'Fiche indisponible. Rechargez la page et vérifiez vos accès.';
+                    try { texte = (await reponse.json()).data?.message || texte; } catch (_) {}
+                    throw new Error(texte);
+                }
+                const nom = /filename="?([^";]+)"?/.exec(reponse.headers.get('content-disposition') || '');
+                const url = URL.createObjectURL(await reponse.blob());
+                const lien = document.createElement('a');
+                lien.href = url;
+                lien.download = nom ? nom[1] : 'fiche-preinscription-' + numero + '.pdf';
+                document.body.append(lien);
+                lien.click();
+                lien.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 10000);
+            } catch (err) {
+                message('portal-message', err.message, 'error');
+                if ($('portal-detail-dialog')?.open) {
+                    $('portal-detail-body').insertAdjacentHTML('afterbegin', `<div class="portal-notice portal-notice--error" role="alert">${icone('alert', 'admin-icon--sm')}<span>${esc(err.message)}</span></div>`);
+                }
+            } finally {
+                bouton.disabled = false;
+                bouton.removeAttribute('aria-busy');
+            }
+        }
+        document.addEventListener('click', e => {
+            const bouton = e.target.closest('[data-fiche]');
+            if (!bouton) return;
+            if (racineDossiers.contains(bouton) || bouton.closest('#portal-detail-dialog')) {
+                telechargerFiche(bouton.dataset.fiche, bouton);
+            }
+        });
+
         /* Détail d'un dossier. */
         const dialogueDetail = $('portal-detail-dialog');
         if (dialogueDetail) {
             liste?.addEventListener('click', async e => {
+                if (e.target.closest('[data-fiche]')) return;
                 const bouton = e.target.closest('[data-dossier]');
                 if (!bouton) return;
                 // Copier un numéro de dossier ou un nom ne doit pas ouvrir la
@@ -636,7 +679,11 @@
                             ['Téléphone', (d.telephones || []).join(', ')]
                         ]]
                     ];
-                    $('portal-detail-body').innerHTML = `
+                    $('portal-detail-body').innerHTML = (d.statut === 'soumis' ? `
+                        <div class="portal-detail-actions">
+                            <button type="button" class="admin-tbtn" data-fiche="${esc(d.numero_dossier)}">${icone('file-pdf', 'admin-icon--sm')}Télécharger la fiche</button>
+                            <span>Fiche de préinscription, fiche médicale et quitus, en PDF.</span>
+                        </div>` : '') + `
                         <div class="portal-detail-grid">${blocs.map(([titre, lignes]) => `
                             <div class="portal-detail-block">
                                 <h3>${esc(titre)}</h3>

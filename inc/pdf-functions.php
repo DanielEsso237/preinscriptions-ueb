@@ -170,14 +170,36 @@ function ueb_handle_pdf_generation() {
         wp_die( 'Erreur de sécurité.' );
     }
 
-    require_once get_template_directory() . '/lib/tcpdf/tcpdf.php';
-
     // WordPress ajoute des antislashs devant les apostrophes dans $_POST
     // (émulation historique des "magic quotes"). On les retire AVANT
     // toute sanitisation, sinon des noms comme "Eto'o" deviennent "Eto\'o".
-    $posted = wp_unslash( $_POST );
+    $d   = ueb_pdf_donnees( wp_unslash( $_POST ) );
+    $pdf = ueb_pdf_build_document( $d );
 
-    $numero_dossier  = sanitize_text_field( $posted['numero_dossier'] ?? '' );
+    $pdf->Output( ueb_pdf_nom_fichier( $d ), 'D' );
+    exit;
+}
+add_action( 'template_redirect', 'ueb_handle_pdf_generation' );
+
+/**
+ * Nom du fichier téléchargé : « fiche-preinscription-nom-prenom.pdf ».
+ */
+function ueb_pdf_nom_fichier( array $d ) {
+    return 'fiche-preinscription-' . sanitize_title( $d['nom'] . '-' . $d['prenom'] ) . '.pdf';
+}
+
+/**
+ * Données de la fiche (libellés résolus) à partir des champs du formulaire,
+ * tels que les poste le candidat (IDs des tables de référence, telephone[]).
+ * Partagée entre l'envoi du formulaire et le téléchargement depuis l'Espace
+ * de gestion (ueb_pdf_champs_depuis_dossier()), pour que les deux fiches
+ * soient identiques.
+ *
+ * @param array $posted Champs déjà débarrassés des antislashs.
+ * @return array
+ */
+function ueb_pdf_donnees( array $posted ) {
+    $numero_dossier  =sanitize_text_field( $posted['numero_dossier'] ?? '' );
     $nom             = sanitize_text_field( $posted['nom'] ?? '' );
     $prenom          = sanitize_text_field( $posted['prenom'] ?? '' );
     $sexe            = sanitize_text_field( $posted['sexe'] ?? '' );
@@ -314,13 +336,72 @@ function ueb_handle_pdf_generation() {
         'lieu_obtention_certificat' => $lieu_obtention_certificat,
     );
 
-    $pdf = ueb_pdf_build_document( $d );
-
-    $filename = 'fiche-preinscription-' . sanitize_title( $nom . '-' . $prenom ) . '.pdf';
-    $pdf->Output( $filename, 'D' );
-    exit;
+    return $d;
 }
-add_action( 'template_redirect', 'ueb_handle_pdf_generation' );
+
+/**
+ * Champs d'un dossier enregistré, remis sous la forme du formulaire pour
+ * ueb_pdf_donnees() : la fiche téléchargée depuis l'Espace de gestion est
+ * celle que le candidat a reçue à l'envoi.
+ *
+ * @param object $p          Ligne de ueb_preinscriptions.
+ * @param array  $telephones Lignes de ueb_preinscriptions_telephones.
+ * @return array
+ */
+function ueb_pdf_champs_depuis_dossier( $p, array $telephones ) {
+    $candidat = array();
+    foreach ( $telephones as $tel ) {
+        if ( 'candidat' === $tel->type ) $candidat[] = $tel->numero;
+    }
+    return array(
+        'numero_dossier'             => $p->numero_dossier,
+        'nom'                        => $p->nom,
+        'prenom'                     => $p->prenom,
+        'sexe'                       => $p->sexe,
+        'date_naissance'             => $p->date_naissance,
+        'lieu_naissance'             => $p->lieu_naissance,
+        'type_formation'             => $p->type_formation,
+        'annee_obtention'            => $p->annee_obtention,
+        'email'                      => $p->email,
+        'adresse'                    => $p->adresse,
+        'moyenne_diplome'            => null !== $p->moyenne_diplome ? $p->moyenne_diplome : '',
+        'handicap'                   => $p->handicap,
+        'nom_pere'                   => $p->nom_pere,
+        'numero_pere'                => $p->numero_pere,
+        'profession_pere'            => $p->profession_pere,
+        'nom_mere'                   => $p->nom_mere,
+        'numero_mere'                => $p->numero_mere,
+        'profession_mere'            => $p->profession_mere,
+        'nom_tuteur'                 => $p->nom_tuteur,
+        'numero_tuteur'              => $p->numero_tuteur,
+        'nom_urgence'                => $p->nom_urgence,
+        'adresse_urgence'            => $p->adresse_urgence,
+        'numero_urgence'             => $p->numero_urgence,
+        'numero_certificat_medical'  => $p->numero_certificat_medical,
+        'lieu_obtention_certificat'  => $p->lieu_obtention_certificat,
+        'faculte'                    => $p->faculte_id,
+        'diplome_admission'          => $p->diplome_admission_id,
+        'serie_diplome'              => $p->specialite_diplome_id,
+        'filiere_1'                  => $p->filiere_1_id,
+        'filiere_2'                  => $p->filiere_2_id,
+        'filiere_3'                  => $p->filiere_3_id,
+        'niveau_lmd'                 => $p->niveau_lmd_id,
+        'statut_etudiant'            => $p->statut_etudiant_id,
+        'nationalite'                => $p->nationalite_id,
+        'premiere_langue'            => $p->premiere_langue_id,
+        'situation_matrimoniale'     => $p->situation_matrimoniale_id,
+        'statut_socio_professionnel' => $p->statut_socio_professionnel_id,
+        'region_origine'             => $p->region_origine_id,
+        'departement_origine'        => $p->departement_origine_id,
+        'commune_origine'            => $p->commune_origine_id,
+        'sport_prefere'              => $p->sport_prefere_id,
+        'art_pratique'               => $p->art_pratique_id,
+        // Montant enregistré à l'envoi ; vide pour les dossiers antérieurs
+        // au champ, auquel cas le tarif de l'établissement s'applique.
+        'montant_droits'             => null !== $p->montant_droits ? (string) $p->montant_droits : '',
+        'telephone'                  => $candidat,
+    );
+}
 
 
 /**
@@ -329,6 +410,7 @@ add_action( 'template_redirect', 'ueb_handle_pdf_generation' );
  * sans WordPress ni base de données.
  */
 function ueb_pdf_build_document( array $d ) {
+    if ( ! class_exists( 'TCPDF' ) ) require_once dirname( __DIR__ ) . '/lib/tcpdf/tcpdf.php';
     $pdf = new TCPDF( 'P', 'mm', 'A4', true, 'UTF-8', false );
     $pdf->SetCreator( 'UEB Préinscriptions' );
     $pdf->SetAuthor( "Université d'Ebolowa" );

@@ -216,6 +216,34 @@ function ueb_admin_ajax_get_dossier_detail() {
 }
 add_action( 'wp_ajax_ueb_admin_get_dossier_detail', 'ueb_admin_ajax_get_dossier_detail' );
 
+/**
+ * Fiche de préinscription d'un dossier envoyé (le PDF que le candidat a
+ * reçu : fiche, fiche médicale, examen médical, quitus), régénérée depuis
+ * la base. Même droit et même portée que le détail du dossier : un compte
+ * limité à un établissement n'obtient que les fiches de ses candidats.
+ * Les brouillons n'ont pas de fiche, comme côté candidat.
+ */
+function ueb_admin_ajax_fiche_pdf() {
+    ueb_admin_ajax_check_access();
+
+    $numero = isset( $_REQUEST['numero_dossier'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['numero_dossier'] ) ) : '';
+    $detail = $numero ? ueb_admin_get_dossier_detail( $numero ) : null;
+    if ( ! $detail ) {
+        wp_send_json_error( array( 'message' => 'Dossier introuvable.' ), 404 );
+    }
+    if ( 'soumis' !== $detail['dossier']->statut ) {
+        wp_send_json_error( array( 'message' => 'Ce dossier est un brouillon : sa fiche n’existe qu’une fois le dossier envoyé.' ), 409 );
+    }
+
+    $d   = ueb_pdf_donnees( ueb_pdf_champs_depuis_dossier( $detail['dossier'], $detail['telephones'] ) );
+    $pdf = ueb_pdf_build_document( $d );
+
+    nocache_headers();
+    $pdf->Output( ueb_pdf_nom_fichier( $d ), 'D' );
+    exit;
+}
+add_action( 'wp_ajax_ueb_admin_fiche_pdf', 'ueb_admin_ajax_fiche_pdf' );
+
 /* ------------------------------------------------------------------ */
 /* Onglet "Statistiques"                                               */
 /* ------------------------------------------------------------------ */
