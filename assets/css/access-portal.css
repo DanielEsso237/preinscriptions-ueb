@@ -777,6 +777,8 @@ a.portal-est-card:hover .portal-est-go { color: var(--ueb-primary); transform: t
     transition: color var(--ueb-fast), background var(--ueb-fast);
 }
 .portal-row-open:hover { color: var(--ueb-primary); background: var(--ueb-surface-hover); }
+.portal-row-open[aria-busy="true"] { opacity: .5; cursor: progress; }
+.portal-row-actions { white-space: nowrap; }
 
 .portal-pagination {
     display: flex;
@@ -1084,6 +1086,17 @@ a.portal-est-card:hover .portal-est-go { color: var(--ueb-primary); transform: t
 .portal-detail-block dl { margin: 0; display: grid; gap: .5rem; }
 .portal-detail-block dt { font-size: .75rem; color: var(--ueb-text-muted); }
 .portal-detail-block dd { margin: 0; font-size: .87rem; font-weight: 500; overflow-wrap: anywhere; }
+.portal-detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .9rem;
+    margin-bottom: 1.25rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--ueb-border);
+}
+.portal-detail-actions span { font-size: .78rem; color: var(--ueb-text-muted); }
+#portal-detail-body > .portal-notice { margin-bottom: 1rem; }
 
 /* -------------------------------------------------------------------------
    9. ÉCRAN DE CONNEXION

@@ -108,6 +108,7 @@ function ueb_access_endpoint_caps( $action = null ) {
         'ueb_admin_get_effectifs' => array( 'ueb_section_effectifs', 'ueb_view_stats' ),
         'ueb_admin_get_dossiers' => array( 'ueb_view_students' ),
         'ueb_admin_get_dossier_detail' => array( 'ueb_view_students' ),
+        'ueb_admin_fiche_pdf' => array( 'ueb_view_students' ),
         'ueb_admin_export' => array( 'ueb_export_students' ),
         'ueb_admin_export_csv' => array( 'ueb_export_students' ),
     );

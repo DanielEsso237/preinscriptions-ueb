@@ -90,6 +90,10 @@ ensure( ueb_access_scope( 'ueb_view_students' ) === array( $a ), 'Portée un seu
 ensure( 2 === ueb_admin_get_dossiers_filtres( array() )['total'], 'Liste limitée côté SQL' );
 ensure( 0 === ueb_admin_get_dossiers_filtres( array( 'faculte' => $b ) )['total'], 'Filtre forgé sans fuite' );
 ensure( null === ueb_admin_get_dossier_detail( $fixtures['dossiers'][2] ), 'Détail IDOR refusé' );
+ensure( array( 'ueb_view_students' ) === ueb_access_endpoint_caps( 'ueb_admin_fiche_pdf' ), 'Fiche PDF : droit de consultation des dossiers' );
+$fiche = ueb_admin_get_dossier_detail( $fixtures['dossiers'][0] );
+$fiche = $fiche ? ueb_pdf_donnees( ueb_pdf_champs_depuis_dossier( $fiche['dossier'], $fiche['telephones'] ) ) : array();
+ensure( ( $fiche['numero_dossier'] ?? '' ) === $fixtures['dossiers'][0], 'Fiche PDF régénérée depuis un dossier de sa portée' );
 ensure( 2 === count( ueb_export_get_rows( array() ) ), 'Export limité au périmètre' );
 // Export d'un chef d'établissement : exactement ce que montre sa liste.
 $_REQUEST['action'] = 'ueb_admin_export';
