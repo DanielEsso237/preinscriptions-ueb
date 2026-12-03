@@ -214,6 +214,18 @@ $ancien = ueb_reprendre_dossier( $autre, '05/06/2006' );
 ensure( ! is_wp_error( $ancien ) && $ancien['nouveau_code'], 'Ancien dossier : repris par date de naissance, avec un nouveau code' );
 ensure( is_wp_error( ueb_reprendre_dossier( $autre, '05/06/2006' ) ), 'Ancien dossier : la date ne suffit plus une fois le code donné' );
 foreach ( array( 'ip_' . hash( 'sha256', $_SERVER['REMOTE_ADDR'] ), 'dossier_' . hash( 'sha256', $draft ), 'dossier_' . hash( 'sha256', $autre ) ) as $cle ) delete_transient( 'ueb_reprise_' . $cle );
+// Nouveau code donné par un gestionnaire : l'ancien ne marche plus nulle part.
+ensure( ueb_dossier_autorise( $autre ), 'Dossier ouvert avant le nouveau code' );
+wp_set_current_user( $admin_id );
+$nouveau_code = ueb_remplacer_code_reprise( $autre );
+ensure( is_string( $nouveau_code ) && preg_match( '/^[A-Z2-9]{4}-[A-Z2-9]{4}$/', $nouveau_code ) && $nouveau_code !== $ancien['code'], 'Nouveau code de reprise généré' );
+ensure( ! ueb_code_reprise_valide( $autre, $ancien['code'] ) && ueb_code_reprise_valide( $autre, $nouveau_code ), 'Ancien code invalidé, nouveau code valide' );
+ensure( ! ueb_dossier_autorise( $autre ), 'Session ouverte avec l\'ancien code fermée' );
+ensure( $admin_id === ( ueb_dernier_code_reprise_genere( $autre )['par'] ?? 0 ) && ! str_contains( wp_json_encode( get_option( 'ueb_codes_reprise_journal' ) ), str_replace( '-', '', $nouveau_code ) ), 'Génération tracée, sans le code' );
+ensure( is_wp_error( ueb_remplacer_code_reprise( 'UEB-0000-000000' ) ), 'Pas de code pour un dossier sans brouillon' );
+ensure( ueb_admin_peut_remplacer_code( ueb_admin_get_dossier_detail( $fixtures['dossiers'][1] )['dossier'] ), 'Nouveau code permis à l\'administrateur' );
+as_user( 'single' );
+ensure( ! ueb_admin_peut_remplacer_code( ueb_admin_get_dossier_detail( $fixtures['dossiers'][1] )['dossier'] ), 'Nouveau code refusé sans le droit dédié' );
 // Ouverture/fermeture : fermer le site vaut pour toute l'université.
 as_user( 'manager' );
 ensure( ueb_access_has( 'ueb_manage_campagne' ) && ! ueb_campagne_peut_gerer(), 'Ouverture/fermeture refusée à une portée limitée' );

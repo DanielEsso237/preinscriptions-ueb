@@ -252,6 +252,48 @@ function ueb_attribuer_code_reprise( $numero_dossier ) {
 }
 
 /**
+ * Nouveau code de reprise, demandé par un gestionnaire pour un candidat qui
+ * a perdu le sien. L'ancien cesse aussitôt de fonctionner, y compris sur
+ * les appareils où le dossier était ouvert (cookie et session, revérifiés
+ * par ueb_dossier_de_cet_appareil()). Le code n'est rendu qu'une fois : la
+ * base n'en garde que l'empreinte.
+ *
+ * @param string $numero_dossier
+ * @return string|WP_Error Code affichable (« K7MQ-4XRA »).
+ */
+function ueb_remplacer_code_reprise( $numero_dossier ) {
+    if ( null === ueb_empreinte_code_reprise( $numero_dossier ) ) {
+        // Dossiers envoyés avant que le brouillon soit conservé : il
+        // n'existe plus rien à reprendre.
+        return new WP_Error( 'ueb_sans_brouillon', 'Ce dossier ne peut pas être repris en ligne : il a été déposé avant que les brouillons soient conservés.' );
+    }
+    $code = ueb_attribuer_code_reprise( $numero_dossier );
+    if ( false === $code ) {
+        return new WP_Error( 'ueb_code_echec', 'Le nouveau code n’a pas pu être enregistré. Réessayez.' );
+    }
+    ueb_journaliser_code_reprise( $numero_dossier );
+    return $code;
+}
+
+/**
+ * Trace des codes générés par les gestionnaires : qui, pour quel dossier,
+ * quand. Jamais le code. Les 500 dernières entrées, plus récentes d'abord.
+ */
+function ueb_journaliser_code_reprise( $numero_dossier ) {
+    $journal = (array) get_option( 'ueb_codes_reprise_journal', array() );
+    array_unshift( $journal, array( 't' => time(), 'numero' => (string) $numero_dossier, 'par' => get_current_user_id() ) );
+    update_option( 'ueb_codes_reprise_journal', array_slice( $journal, 0, 500 ), false );
+}
+
+/** Dernière génération d'un code pour ce dossier, ou null. */
+function ueb_dernier_code_reprise_genere( $numero_dossier ) {
+    foreach ( (array) get_option( 'ueb_codes_reprise_journal', array() ) as $entree ) {
+        if ( ( $entree['numero'] ?? '' ) === (string) $numero_dossier ) return $entree;
+    }
+    return null;
+}
+
+/**
  * Ouvre le dossier sur cet appareil : session, et cookie « numéro.code »
  * de 30 jours (HttpOnly) pour revenir sans rien ressaisir.
  */
@@ -303,6 +345,13 @@ function ueb_dossier_de_cet_appareil() {
             if ( '' !== $code ) {
                 ueb_memoriser_dossier( $numero, $code );
             }
+        }
+        // Un gestionnaire a pu remplacer le code depuis l'ouverture
+        // (ueb_remplacer_code_reprise()) : la session de l'ancien ne
+        // donne plus accès au dossier.
+        if ( '' !== $code && ! ueb_code_reprise_valide( $numero, $code ) ) {
+            ueb_oublier_dossier();
+            return null;
         }
         return array( 'numero' => $numero, 'code' => $code );
     }

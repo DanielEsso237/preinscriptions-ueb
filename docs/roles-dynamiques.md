@@ -61,6 +61,7 @@ Les modèles proposés dans l’assistant sont **Lecture seule**, **Chef d’ét
 | `ueb_view_trends` | Courbes d’évolution, en complément d’une vue autorisée |
 | `ueb_view_students` | Liste et détail des dossiers |
 | `ueb_export_students` | Exports des dossiers |
+| `ueb_reset_code_reprise` | Bouton « Générer un nouveau code » dans le détail d’un dossier envoyé, avec `ueb_view_students`, dans sa portée. L’ancien code cesse de fonctionner ; le nouveau n’est affiché qu’une fois. Chaque génération est tracée (option `ueb_codes_reprise_journal`, sans le code) |
 | `ueb_section_stats` | Section statistiques de l’admin existant, avec `ueb_view_stats` |
 | `ueb_section_effectifs` | Section effectifs, avec `ueb_view_stats` |
 | `ueb_section_dossiers` | Section dossiers, avec `ueb_view_students` |
